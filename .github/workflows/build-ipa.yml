@@ -1,0 +1,36 @@
+name: Build unsigned IPA
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, master]
+
+jobs:
+  build:
+    runs-on: macos-15-intel
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Show Xcode version
+        run: xcodebuild -version
+
+      - name: Build unsigned app
+        run: xcodebuild -project ShortcutBrowser/ShortcutBrowser.xcodeproj -target ShortcutBrowser -configuration Release -sdk iphoneos CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" PROVISIONING_PROFILE_SPECIFIER="" build
+
+      - name: Package unsigned IPA
+        run: |
+          mkdir -p build/ipa/Payload
+          APP=$(find . -type d -name ShortcutBrowser.app -path '*Release-iphoneos*' | head -n 1)
+          echo "Found app at: $APP"
+          if [ -z "$APP" ]; then echo "Could not find built app" && exit 1; fi
+          cp -R "$APP" build/ipa/Payload/
+          cd build/ipa
+          zip -qr ../ShortcutBrowser.ipa Payload
+
+      - name: Upload IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ShortcutBrowser-unsigned-ipa
+          path: build/ShortcutBrowser.ipa
+          if-no-files-found: error
